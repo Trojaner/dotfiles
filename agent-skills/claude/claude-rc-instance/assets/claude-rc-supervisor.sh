@@ -59,7 +59,21 @@ CLAUDE_LINK="$HOME/.local/bin/claude"
 STABLE_DIR="$HOME/.local/share/claude-rc"
 STABLE_BIN="$STABLE_DIR/claude"
 STABLE_MARK="$STABLE_DIR/.version"
+STABLE_DEFER="$STABLE_DIR/.deferred"
 STABLE_REFRESH_SECS=600
+STABLE_DEFER_RECHECK_SECS=60
+
+# Sessions (and the background agents inside them) still running from the
+# copy. Replacing the file under a running session breaks its local network
+# access: macOS checks the session's children against the session binary at
+# that path, and once the file there is a different build the check fails
+# without a prompt, so docker, dotnet, node and python in that session get "no
+# route to host" until it restarts. An update therefore waits until no session
+# runs from the copy. The rc server is left out: it only talks to Anthropic,
+# and it starts every later session from the path, which then holds the update.
+sessions_on_stable_bin() {
+  ps -axo pid=,args= | awk -v bin="$STABLE_BIN" '$2 == bin && $3 != "rc" { n++ } END { print n + 0 }'
+}
 
 refresh_stable_bin() {
   target=$(readlink -f "$CLAUDE_LINK" 2>/dev/null) || return 1
@@ -71,6 +85,15 @@ refresh_stable_bin() {
     printf '%s\n' "$target" > "$STABLE_MARK"
     return 0
   fi
+  busy=$(sessions_on_stable_bin)
+  if [ "$busy" -gt 0 ]; then
+    if [ "$(cat "$STABLE_DEFER" 2>/dev/null)" != "$target" ]; then
+      printf '%s\n' "$target" > "$STABLE_DEFER"
+      echo "$(date '+%Y-%m-%dT%H:%M:%S%z') update to ${target##*/} waits for $busy session(s) running from $STABLE_BIN" >> "$LOG"
+    fi
+    return 2
+  fi
+  rm -f "$STABLE_DEFER"
   mkdir -p "$STABLE_DIR" || return 1
   # A private temp dir per call: the background check and the start-up refresh
   # share $$, and cp -c only clones onto a path that does not exist yet.
@@ -93,7 +116,12 @@ refresh_stable_bin() {
 if [ "$(uname -s)" = Darwin ]; then
   (
     parent=$$
-    while sleep "$STABLE_REFRESH_SECS"; do
+    while true; do
+      if [ -f "$STABLE_DEFER" ]; then
+        sleep "$STABLE_DEFER_RECHECK_SECS"
+      else
+        sleep "$STABLE_REFRESH_SECS"
+      fi
       kill -0 "$parent" 2>/dev/null || exit 0
       refresh_stable_bin
     done
@@ -104,7 +132,12 @@ delay=5
 while true; do
   CLAUDE_BIN=claude
   if [ "$(uname -s)" = Darwin ]; then
-    if refresh_stable_bin; then
+    refresh_stable_bin
+    refreshed=$?
+    if [ "$refreshed" -eq 0 ]; then
+      CLAUDE_BIN="$STABLE_BIN"
+    elif [ "$refreshed" -eq 2 ] && [ -x "$STABLE_BIN" ]; then
+      echo "$(date '+%Y-%m-%dT%H:%M:%S%z') starting the current copy; the update waits for its sessions to exit" >> "$LOG"
       CLAUDE_BIN="$STABLE_BIN"
     elif [ -x "$STABLE_BIN" ]; then
       echo "$(date '+%Y-%m-%dT%H:%M:%S%z') could not refresh $STABLE_BIN; starting the copy already there" >> "$LOG"

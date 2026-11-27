@@ -84,6 +84,17 @@ until it restarts, the same as before. (Without the refresh, rc would keep
 spawning the old version: it only switches sessions to a newer install once an
 update deletes the file it started from.)
 
+The re-clone waits while any session (with its background agents) still runs
+from the clone, across all instances. Replacing the file under a running session
+breaks that session's local network access: macOS checks its child processes
+against the session binary at that path, and once a different build sits there
+the check fails without a prompt, so `docker`, `dotnet`, `node` and `python` in
+that session get "No route to host" until it restarts. The supervisor logs
+`update to <version> waits for N session(s)` once, checks again every minute
+(`STABLE_DEFER_RECHECK_SECS`) and swaps as soon as none is left. `claude rc`
+servers are not counted: they only talk to Anthropic, and every session they
+start after the swap gets the new version.
+
 ## Verify
 
 `tmux list-sessions | grep claude-rc-$NAME` shows the session within 120 s, and
