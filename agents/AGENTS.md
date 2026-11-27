@@ -72,6 +72,16 @@ Never indicate that any work was done with or by AI, LLMs, Claude, Codex, Muse, 
 - Communication: no AI mentions in Slack messages, emails, or any other messages
 - General: no "Generated with", "Built with", "Assisted by", or equivalent footers or badges anywhere
 
+## Docker runs on ml-server, not on the Mac
+
+On the Mac (10.13.37.3), Docker Desktop is uninstalled and no local Docker engine exists. The `docker` CLI (Homebrew docker, compose, buildx) uses the `ml-server` context: `tcp://10.13.37.2:2376` with mutual TLS, client certificates in `~/.docker/ml-server`. Write Docker commands with that in mind:
+
+- Containers, volumes, networks, images and build cache all live on ml-server (10.13.37.2).
+- Published ports are reached at `10.13.37.2:<port>`, never `localhost` or `127.0.0.1`. Publish on `10.13.37.2` (or all interfaces), not `127.0.0.1`.
+- Bind mounts resolve on ml-server's filesystem: a Mac path such as `/Users/...` does not exist there. Use named volumes, `docker cp`, or files built into the image.
+- Images build on ml-server as `linux/amd64` unless `--platform` says otherwise.
+- Never start Docker Desktop, Colima or any other local engine as a fallback, and never point `DOCKER_HOST` at a local socket.
+
 ## Library documentation (Context7)
 
 Use Context7 MCP to fetch current documentation whenever the user asks about a library, framework, SDK, API, CLI tool, or cloud service -- even well-known ones like React, Next.js, Prisma, Express, Tailwind, Django, or Spring Boot. This includes API syntax, configuration, version migration, library-specific debugging, setup instructions, and CLI tool usage. Use even when you think you know the answer -- your training data may not reflect recent changes. Prefer this over web search for library docs.
