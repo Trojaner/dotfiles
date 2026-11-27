@@ -1,9 +1,7 @@
 # macOS commands
 
-Instance definition: `~/.local/bin/start-claude-rc-$NAME.sh` holds `SESSION` and `WORKDIR`
-(`mac-mini` uses the legacy `~/.local/bin/start-claude-rc.sh`, session `claude-rc`, workdir
-`~/repos`). LaunchAgent label: `com.esozbek.claude-rc-$NAME` (`com.esozbek.claude-rc` for
-`mac-mini`). Logs: `~/Library/Logs/claude-rc-$NAME/`.
+Instance definition: `~/.local/bin/start-claude-rc-$NAME.sh` holds `SESSION` and `WORKDIR`.
+LaunchAgent label: `com.esozbek.claude-rc-$NAME`. Logs: `~/Library/Logs/claude-rc-$NAME/`.
 
 All `tmux` commands run outside the sandbox (the tmux socket is blocked inside it). Quote
 `=`-prefixed tmux targets (`-t '=claude-rc-palavr'`): in zsh an unquoted `=word` expands to a

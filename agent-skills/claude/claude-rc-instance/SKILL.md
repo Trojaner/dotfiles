@@ -30,14 +30,13 @@ Read the reference for the OS you are on (`uname -s`: `Darwin` or `Linux`; Windo
 
 ## Existing instances on the Mac mini (do not duplicate)
 
-- `mac-mini`: `~/repos`. Legacy inline script (`start-claude-rc.sh`) that predates the shared
-  supervisor; do not copy it.
 - `eksenova`: `~/repos/eksenova/eksenova`
-- `palavr`: `~/palavr`
+- `imperialplugins`: `~/repos/imperialplugins/ImperialPlugins.com`
+- `palavr`: `~/repos/pet-projects/palavr`
 - `sellersgo-be`: `~/repos/ayomsoft/sellersgo-be`
 - `sellersgo-fe`: `~/repos/ayomsoft/sellersgo-fe`
 
-Every instance except `mac-mini` runs the shared supervisor (`~/.local/bin/claude-rc-supervisor.sh`,
+Every instance runs the shared supervisor (`~/.local/bin/claude-rc-supervisor.sh`,
 or `claude-rc-supervisor.ps1` on Windows). **New instances use the shared supervisor too**;
 never write an inline supervisor loop per instance.
 

@@ -1,6 +1,6 @@
 ---
 name: claude-rc-revive
-description: "Use when the user runs /claude-rc-revive <url> or asks to revive, bring back or reconnect an offline or archived Remote Control session (a claude.ai/code/session_... or cse_... URL) that was served by one of this machine's `claude rc` instances (macOS, Linux or Windows; on the Mac mini: mac-mini, eksenova, palavr, sellersgo-be, sellersgo-fe). Temporarily stops the owning instance, reattaches the session with `claude rc --session-id`, then hands it back to the instance's listener."
+description: "Use when the user runs /claude-rc-revive <url> or asks to revive, bring back or reconnect an offline or archived Remote Control session (a claude.ai/code/session_... or cse_... URL) that was served by one of this machine's `claude rc` instances (macOS, Linux or Windows; on the Mac mini: eksenova, imperialplugins, palavr, sellersgo-be, sellersgo-fe). Temporarily stops the owning instance, reattaches the session with `claude rc --session-id`, then hands it back to the instance's listener."
 metadata:
   argument-hint: "<claude.ai/code session url> [instance-name]"
 ---

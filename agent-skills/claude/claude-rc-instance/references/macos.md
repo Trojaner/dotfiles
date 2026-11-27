@@ -61,6 +61,29 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.esozbek.claude-rc-$N
 (Check `launchctl list | grep claude-rc-$NAME` first; use `launchctl load` only if `bootstrap`
 reports an already-loaded conflict.)
 
+## Privacy permissions (Files & Folders, Full Disk Access)
+
+`claude` disclaims responsibility for the session processes it spawns, so macOS
+charges every privacy check to the session binary itself. A bare executable
+outside an `.app` bundle is recorded by its path, and the native install's path
+is `~/.local/share/claude/versions/<version>`, so every update used to add a new
+row in Privacy & Security (named after the version) and reset the grants.
+`claude-rc-supervisor.sh` therefore runs `claude rc` from a fixed path,
+`~/.local/share/claude-rc/claude`: an APFS clone of the current version that it
+refreshes before each start. Sessions respawn from that same path, and the grant
+is stored with Anthropic's designated requirement, which every later version
+still meets, so one grant lasts across updates. To grant everything up front,
+add `~/.local/share/claude-rc/claude` to Full Disk Access (Cmd-Shift-G in the
+file picker); otherwise answer each prompt once.
+
+Updates keep working: the clone still counts as a native install, so the updater
+installs into `versions/` and moves `~/.local/bin/claude` as usual. The
+supervisor re-clones within 10 minutes of an update (`STABLE_REFRESH_SECS`), so
+new sessions run the new version while the `claude rc` server stays on its own
+until it restarts, the same as before. (Without the refresh, rc would keep
+spawning the old version: it only switches sessions to a newer install once an
+update deletes the file it started from.)
+
 ## Verify
 
 `tmux list-sessions | grep claude-rc-$NAME` shows the session within 120 s, and
