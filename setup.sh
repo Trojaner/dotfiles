@@ -223,6 +223,8 @@ CLAUDE_LOCAL_SETTINGS=$BASE_DIR/claude/settings.local.json
 jq -s 'reduce .[] as $x ({}; . * $x)' $BASE_DIR/claude/settings.base.json "$CLAUDE_PLATFORM_SETTINGS" "$CLAUDE_LOCAL_SETTINGS" > $BASE_DIR/claude/settings.json
 ln -sf $BASE_DIR/claude/settings.json $HOME_DIR/.claude/settings.json
 ln -sf $BASE_DIR/claude/statusline-command.sh $HOME_DIR/.claude/statusline-command.sh
+mkdir -p $HOME_DIR/.claude/hooks
+ln -sf $BASE_DIR/claude/hooks/worktree-add-guard.py $HOME_DIR/.claude/hooks/worktree-add-guard.py
 ln -sf $BASE_DIR/claude/CLAUDE.md $HOME_DIR/.claude/CLAUDE.md
 
 # shared agent instructions: claude/CLAUDE.md imports ~/.agents/AGENTS.md, Muse Code reads its own copy
