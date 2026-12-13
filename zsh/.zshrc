@@ -359,6 +359,9 @@ zle-line-init() {}
 bindkey '\e[A' history-beginning-search-backward-end
 bindkey '\e[B' history-beginning-search-forward-end
 
+# suggestions as a list below the prompt (F2 switches to inline ghost text)
+source "${__histdb_helper:h:h}/zsh/suggestion-list.zsh"
+
 # fix random ANSI mouse tracking garbage
 __disable_mouse_tracking() {
   printf '\e[?1000l\e[?1002l\e[?1003l\e[?1006l'

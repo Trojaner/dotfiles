@@ -14,6 +14,7 @@ All configurations are symlinked to the local repo directory for easy updates, s
 - oh-my-zsh with various [plugins](https://github.com/Trojaner/dotfiles/blob/main/zsh/.zsh_plugins.txt) and the cloud theme
 - Windows like terminal input controls (navigation, text selection etc. with ctrl and/or shift + arrow keys)
 - Improved command history (ctrl-r)
+- History suggestions listed below the prompt like PSReadLine's ListView (up/down to select, F2 for inline view)
 - Autocomplete for various commands
 - Lots of colorization (ls, man-pages, etc.)
 - Uses nano as default editor
