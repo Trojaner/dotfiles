@@ -76,19 +76,18 @@ access data from other apps" kept coming back.
 `claude-rc-supervisor.sh` starts `claude rc` through `claude-disclaim` (built from
 `assets/macos/claude-disclaim.c`), which spawns it with the responsibility
 disclaim flag, so the rc server answers for itself and its sessions inherit it.
-The binary it runs is Claude Code's own bundle,
-`~/.local/share/claude/ClaudeCode.app/Contents/MacOS/claude`: a fixed path the
-native installer refreshes on every update, and the one the background session
-daemon (`claude --bg`) already charges its sessions to. Inside a bundle macOS
-records grants by bundle id (`com.anthropic.claude-code`) and Anthropic's
-designated requirement, so one grant covers remote-control and background
-sessions and lasts across updates. Grant it once: System Settings, Privacy &
-Security, Full Disk Access, `+`, Cmd-Shift-G,
-`~/.local/share/claude/ClaudeCode.app` (it is listed as "Claude Code").
+The binary it runs is the app bundle that the installer's `~/.local/bin/claude`
+link resolves to (`versions/bundles/<version>/claude.app` since 2.1.349, with
+`~/.local/share/claude/ClaudeCode.app` as the fallback for older installs). macOS
+records grants to a bundle by its id (`com.anthropic.claude-code`) and
+Anthropic's designated requirement, so one grant covers remote-control and
+background sessions and lasts across updates although the path changes. Grant it
+once: System Settings, Privacy & Security, Full Disk Access, `+`, Cmd-Shift-G,
+the `claude.app` bundle (listed as "Claude Code").
 
-Updates need nothing from the supervisor: the installer replaces the file by
-rename, running processes keep their build, and the next `claude rc` start and
-every session it spawns run the new version.
+The supervisor resolves the link on every start. A running `claude rc` stays on
+its version, and so do the sessions it spawns, until it restarts or an update
+removes the version it started from.
 
 Check a running instance: `responsibility_get_pid_responsible_for_pid` on the rc
 server's pid must return the rc server's own pid, not tmux:

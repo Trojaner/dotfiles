@@ -43,25 +43,31 @@ HEALTHY_RUN_SECS=300
 # (built from assets/macos/claude-disclaim.c) starts `claude rc` as its own
 # responsible process instead.
 #
-# It runs from Claude Code's own app bundle, ~/.local/share/claude/ClaudeCode.app,
-# the fixed path the native installer refreshes on every update and that the
-# background session daemon (`claude --bg`) uses for the same reason. Inside a
-# bundle macOS records grants by bundle id (com.anthropic.claude-code) and
-# Anthropic's designated requirement, so one grant covers remote-control and
-# background sessions and lasts across updates. The installer swaps the file by
-# rename, so running processes keep their build, and every start of `claude rc`
-# and every session it spawns runs the latest version with no copy to refresh.
-CLAUDE_BUNDLE_BIN="$HOME/.local/share/claude/ClaudeCode.app/Contents/MacOS/claude"
+# It runs the app bundle the installer's ~/.local/bin/claude link resolves to
+# (versions/bundles/<version>/claude.app since 2.1.349). Inside a bundle macOS
+# records grants by bundle id (com.anthropic.claude-code) and Anthropic's
+# designated requirement, so one grant covers remote-control and background
+# sessions and lasts across updates although the path changes. Installs up to
+# 2.1.348 link to a bare executable; for those the older fixed bundle,
+# ~/.local/share/claude/ClaudeCode.app, is used. 2.1.349 left that one behind on
+# 2.1.348, so it is only a fallback. The link is resolved on every start.
+CLAUDE_LINK="$HOME/.local/bin/claude"
+LEGACY_BUNDLE_BIN="$HOME/.local/share/claude/ClaudeCode.app/Contents/MacOS/claude"
 DISCLAIM_BIN="$HOME/.local/bin/claude-disclaim"
 
 delay=5
 while true; do
   set -- claude
   if [ "$(uname -s)" = Darwin ]; then
-    if [ -x "$CLAUDE_BUNDLE_BIN" ]; then
-      set -- "$CLAUDE_BUNDLE_BIN"
+    target=$(readlink -f "$CLAUDE_LINK" 2>/dev/null)
+    case "$target" in
+      *.app/Contents/MacOS/*) ;;
+      *) target="$LEGACY_BUNDLE_BIN" ;;
+    esac
+    if [ -x "$target" ]; then
+      set -- "$target"
     else
-      echo "$(date '+%Y-%m-%dT%H:%M:%S%z') $CLAUDE_BUNDLE_BIN missing; starting claude on PATH" >> "$LOG"
+      echo "$(date '+%Y-%m-%dT%H:%M:%S%z') no Claude Code app bundle found; starting claude on PATH" >> "$LOG"
     fi
     if [ -x "$DISCLAIM_BIN" ]; then
       set -- "$DISCLAIM_BIN" "$@"
