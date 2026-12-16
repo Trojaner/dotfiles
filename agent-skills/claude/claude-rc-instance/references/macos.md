@@ -3,7 +3,8 @@
 Files per instance: `~/.local/bin/start-claude-rc-<name>.sh` (launcher) and
 `~/Library/LaunchAgents/com.esozbek.claude-rc-<name>.plist` (LaunchAgent). Logs:
 `~/Library/Logs/claude-rc-<name>/` (`session.log` from the supervisor, `launchd.log` from the
-launcher). Shared: `~/.local/bin/claude-rc-supervisor.sh`, `~/.local/bin/tmux-aqua-ready.sh` and
+launcher). Shared: `~/.local/bin/claude-rc-supervisor.sh`, `~/.local/bin/claude-disclaim`,
+`~/.local/bin/tmux-aqua-ready.sh` and
 the tmux server LaunchAgent `com.esozbek.tmux-server`.
 
 ## Why the tmux server is a LaunchAgent
@@ -29,6 +30,8 @@ Install the shared pieces once (skip any that exist; never overwrite a running m
 S=<this skill's directory>/assets
 BREW_PREFIX=$(brew --prefix)
 install -m 755 "$S/claude-rc-supervisor.sh" ~/.local/bin/claude-rc-supervisor.sh
+cc -O2 -o ~/.local/bin/claude-disclaim "$S/macos/claude-disclaim.c"
+codesign -s - -f ~/.local/bin/claude-disclaim
 install -m 755 "$S/macos/tmux-aqua-ready.sh" ~/.local/bin/tmux-aqua-ready.sh
 mkdir -p ~/Library/Logs/tmux-server
 sed -e "s|@HOME@|$HOME|g" -e "s|@BREW_PREFIX@|$BREW_PREFIX|g" \
@@ -61,39 +64,43 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.esozbek.claude-rc-$N
 (Check `launchctl list | grep claude-rc-$NAME` first; use `launchctl load` only if `bootstrap`
 reports an already-loaded conflict.)
 
-## Privacy permissions (Files & Folders, Full Disk Access)
+## Privacy permissions (Full Disk Access, App Data, Local Network)
 
-`claude` disclaims responsibility for the session processes it spawns, so macOS
-charges every privacy check to the session binary itself. A bare executable
-outside an `.app` bundle is recorded by its path, and the native install's path
-is `~/.local/share/claude/versions/<version>`, so every update used to add a new
-row in Privacy & Security (named after the version) and reset the grants.
-`claude-rc-supervisor.sh` therefore runs `claude rc` from a fixed path,
-`~/.local/share/claude-rc/claude`: an APFS clone of the current version that it
-refreshes before each start. Sessions respawn from that same path, and the grant
-is stored with Anthropic's designated requirement, which every later version
-still meets, so one grant lasts across updates. To grant everything up front,
-add `~/.local/share/claude-rc/claude` to Full Disk Access (Cmd-Shift-G in the
-file picker); otherwise answer each prompt once.
+macOS charges every privacy check to a process's *responsible process*, which a
+child inherits from its parent. Under the launchd-owned tmux server that is
+`/opt/homebrew/bin/tmux` for `claude rc` and every session it spawns, and tmux is
+ad-hoc signed, so macOS knows it only by its hash. A Full Disk Access grant given
+to a Claude binary therefore never applied, and prompts such as "would like to
+access data from other apps" kept coming back.
 
-Updates keep working: the clone still counts as a native install, so the updater
-installs into `versions/` and moves `~/.local/bin/claude` as usual. The
-supervisor re-clones within 10 minutes of an update (`STABLE_REFRESH_SECS`), so
-new sessions run the new version while the `claude rc` server stays on its own
-until it restarts, the same as before. (Without the refresh, rc would keep
-spawning the old version: it only switches sessions to a newer install once an
-update deletes the file it started from.)
+`claude-rc-supervisor.sh` starts `claude rc` through `claude-disclaim` (built from
+`assets/macos/claude-disclaim.c`), which spawns it with the responsibility
+disclaim flag, so the rc server answers for itself and its sessions inherit it.
+The binary it runs is Claude Code's own bundle,
+`~/.local/share/claude/ClaudeCode.app/Contents/MacOS/claude`: a fixed path the
+native installer refreshes on every update, and the one the background session
+daemon (`claude --bg`) already charges its sessions to. Inside a bundle macOS
+records grants by bundle id (`com.anthropic.claude-code`) and Anthropic's
+designated requirement, so one grant covers remote-control and background
+sessions and lasts across updates. Grant it once: System Settings, Privacy &
+Security, Full Disk Access, `+`, Cmd-Shift-G,
+`~/.local/share/claude/ClaudeCode.app` (it is listed as "Claude Code").
 
-The re-clone waits while any session (with its background agents) still runs
-from the clone, across all instances. Replacing the file under a running session
-breaks that session's local network access: macOS checks its child processes
-against the session binary at that path, and once a different build sits there
-the check fails without a prompt, so `docker`, `dotnet`, `node` and `python` in
-that session get "No route to host" until it restarts. The supervisor logs
-`update to <version> waits for N session(s)` once, checks again every minute
-(`STABLE_DEFER_RECHECK_SECS`) and swaps as soon as none is left. `claude rc`
-servers are not counted: they only talk to Anthropic, and every session they
-start after the swap gets the new version.
+Updates need nothing from the supervisor: the installer replaces the file by
+rename, running processes keep their build, and the next `claude rc` start and
+every session it spawns run the new version.
+
+Check a running instance: `responsibility_get_pid_responsible_for_pid` on the rc
+server's pid must return the rc server's own pid, not tmux:
+
+```sh
+python3 -c 'import ctypes,sys;print(ctypes.CDLL(None).responsibility_get_pid_responsible_for_pid(int(sys.argv[1])))' <pid>
+```
+
+The supervisor used to run a cloned copy at `~/.local/share/claude-rc/claude` and
+hold updates until no session ran from it. With always-on sessions that never
+happened, so the copy stayed on one version for weeks. The directory is unused
+now and can be deleted once no process runs from it.
 
 ## Verify
 
