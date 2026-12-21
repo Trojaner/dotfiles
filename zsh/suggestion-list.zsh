@@ -2,7 +2,8 @@
 #
 #   up / down   move through the list; past either end returns to the typed text
 #   enter       run the selected command (or the typed text if nothing is selected)
-#   F2          switch between the list and zsh-autosuggestions' inline ghost text
+#   F2          show or hide the list; zsh-autosuggestions' gray inline ghost
+#               text stays on in both views
 #
 # Matches come from histdb: prefix matches first, then matches anywhere in the
 # command; within each, commands run in this directory and successful ones lead.
@@ -20,25 +21,35 @@ typeset -gi _suggest_index=0      # 0 = the typed text, 1.. = list entry
 typeset -g  _suggest_query=       # typed text the list belongs to
 typeset -g  _suggest_buffer=      # buffer as of the last redraw
 typeset -g  _suggest_fd=
+typeset -g  _suggest_shown=       # list text appended to POSTDISPLAY
+typeset -gi _suggest_rows=0       # list rows on screen
 
-# Autosuggestions wraps every widget and clears and redraws its ghost text each
-# time. Skip that in list mode; it would flicker the list or accept it as text.
+# Take the list off POSTDISPLAY, leaving only autosuggestions' ghost text
+_suggest_strip() {
+  (( $#_suggest_shown )) && POSTDISPLAY=${POSTDISPLAY%"$_suggest_shown"}
+  _suggest_shown=
+  _suggest_unhighlight
+}
+
+# The ghost text and the list share POSTDISPLAY: ghost text first, then the
+# list. Autosuggestions wraps every widget and reads, clears and accepts
+# POSTDISPLAY as its own, so each wrapper takes the list off before it runs and
+# puts it back before the redraw (no flicker, and the list is never accepted).
 () {
   local action
-  for action in clear modify accept partial_accept execute; do
-    functions -c _zsh_autosuggest_widget_$action _suggest_inline_$action
+  for action in clear modify accept partial_accept execute suggest fetch; do
     eval "_zsh_autosuggest_widget_$action() {
-      if [[ \$SUGGESTION_VIEW == list ]]; then
-        _zsh_autosuggest_invoke_original_widget \"\$@\"
-      else
-        _suggest_inline_$action \"\$@\"
-      fi
+      local -i retval
+      _suggest_strip
+      _zsh_autosuggest_highlight_reset
+      _zsh_autosuggest_$action \$@
+      retval=\$?
+      _zsh_autosuggest_highlight_apply
+      _suggest_pre_redraw
+      zle -R
+      return \$retval
     }"
   done
-  functions -c _zsh_autosuggest_widget_suggest _suggest_inline_suggest
-  _zsh_autosuggest_widget_suggest() {
-    [[ $SUGGESTION_VIEW == list ]] || _suggest_inline_suggest "$@"
-  }
 }
 
 _suggest_cancel() {
@@ -52,6 +63,7 @@ _suggest_reset() {
   _suggest_cancel
   _suggest_items=()
   _suggest_index=0
+  _suggest_rows=0
   _suggest_query=
 }
 
@@ -110,19 +122,21 @@ _suggest_unhighlight() {
 
 _suggest_render() {
   emulate -L zsh -o extended_glob
-  _suggest_unhighlight
+  _suggest_strip
 
   # keep most of a short terminal for the prompt and earlier output
   local -i rows=$(( LINES / 2 )) width=$(( COLUMNS - 1 )) i
   (( rows > $#_suggest_items )) && rows=$#_suggest_items
   (( width > 100 )) && width=100
   if (( rows < 1 || width < 30 )); then
-    POSTDISPLAY=
+    _suggest_rows=0
     return 0
   fi
+  _suggest_rows=$rows
 
+  # the list goes after the ghost text
   local tag=' [History]' out= text shown before bg
-  local -i textwidth=$(( width - 2 - $#tag )) base=$#BUFFER start at
+  local -i textwidth=$(( width - 2 - $#tag )) base=$(( $#BUFFER + $#POSTDISPLAY )) start at
   for (( i = 1; i <= rows; i++ )); do
     # flatten whitespace and control characters to keep each entry on one row
     text=${_suggest_items[i]//[[:cntrl:]]/ }
@@ -150,7 +164,8 @@ _suggest_render() {
       _suggest_highlights+=("$at $(( at + $#_suggest_query )) fg=cyan,bold$bg")
   done
 
-  POSTDISPLAY=$out
+  POSTDISPLAY+=$out
+  _suggest_shown=$out
   region_highlight+=($_suggest_highlights)
 }
 
@@ -176,8 +191,7 @@ _suggest_line_finish() {
   [[ $SUGGESTION_VIEW == list ]] || return 0
   _suggest_reset
   _suggest_buffer=
-  _suggest_unhighlight
-  POSTDISPLAY=
+  _suggest_strip
 }
 zle -N _suggest_line_finish
 
@@ -211,7 +225,7 @@ _suggest_move() {
 _suggest_history_search() {
   local -i step=1 ret
   [[ $WIDGET == *backward* ]] && step=-1
-  if [[ $SUGGESTION_VIEW == list && -n $POSTDISPLAY ]] && (( $#_suggest_items )); then
+  if [[ $SUGGESTION_VIEW == list ]] && (( _suggest_rows && $#_suggest_items )); then
     _suggest_move $step
     return 0
   fi
@@ -230,9 +244,7 @@ _suggest_toggle_view() {
   if [[ $SUGGESTION_VIEW == list ]]; then
     _suggest_line_finish
     SUGGESTION_VIEW=inline
-    (( $#BUFFER )) && zle autosuggest-fetch
   else
-    zle autosuggest-clear
     SUGGESTION_VIEW=list
     _suggest_buffer=
   fi
