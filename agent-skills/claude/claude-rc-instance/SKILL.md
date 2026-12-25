@@ -30,11 +30,12 @@ Read the reference for the OS you are on (`uname -s`: `Darwin` or `Linux`; Windo
 
 ## Existing instances on the Mac mini (do not duplicate)
 
-- `eksenova`: `~/repos/eksenova/eksenova`
-- `imperialplugins`: `~/repos/imperialplugins/ImperialPlugins.com`
-- `palavr`: `~/repos/pet-projects/palavr`
-- `sellersgo-be`: `~/repos/ayomsoft/sellersgo-be`
-- `sellersgo-fe`: `~/repos/ayomsoft/sellersgo-fe`
+None since 2026-12-17. The five per-repo instances were replaced by one `home` instance in
+`~/repos`, which was then removed too: the user runs Remote Control through Claude Desktop
+instead. Remote Control's folder picker at claude.ai/code (Claude Code >= 2.1.339) starts a
+session in any subfolder of the folder `claude rc` runs in, so one instance in a parent folder
+such as `~/repos` covers every repo. Not `~` itself: `--allow-unattended-tool-calls` refuses the
+home directory and hidden folders in it.
 
 Every instance runs the shared supervisor (`~/.local/bin/claude-rc-supervisor.sh`,
 or `claude-rc-supervisor.ps1` on Windows). **New instances use the shared supervisor too**;
@@ -62,7 +63,7 @@ to the repo):
    the templates; keep their structure, idempotency checks and guards.
 
 4. **Do not edit the supervisor per instance.** It runs
-   `claude rc --name <name> --remote-control-session-name-prefix <name> --permission-mode auto --spawn same-dir`
+   `claude rc --name <name> --remote-control-session-name-prefix <name> --permission-mode auto --spawn same-dir --allow-unattended-tool-calls`
    with the default pre-created session, which is what lets sessions survive a server restart
    (see "Session continuity"). Changing its flags changes every instance on the machine; that is
    the user's decision, not a default. Never add `--no-create-session-in-dir`: it makes Claude

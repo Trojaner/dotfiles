@@ -18,6 +18,11 @@
 # server's sessions when the server stops, leaving nothing to bring back. The
 # cost is one pre-created session per instance in the session list.
 #
+# --allow-unattended-tool-calls lets cloud sessions run file, shell and MCP
+# tools in this folder. Their auto-mode commands run without asking only inside
+# the sandbox (enable it with /sandbox); without the sandbox they ask. Not valid
+# with --spawn session, --session-id or --continue.
+#
 # Killed child sessions: the server itself re-serves a crashed or killed child
 # the next time a message is sent to it (Claude Code >= 2.1.238), so no
 # per-child respawning is needed here. Never start a second `claude rc`
@@ -81,7 +86,8 @@ while true; do
     --name "$NAME" \
     --remote-control-session-name-prefix "$NAME" \
     --permission-mode auto \
-    --spawn same-dir
+    --spawn same-dir \
+    --allow-unattended-tool-calls
   code=$?
   if [ $(( $(date +%s) - started )) -ge "$HEALTHY_RUN_SECS" ]; then
     delay=5
