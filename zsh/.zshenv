@@ -7,11 +7,9 @@ export DOTNET_NOLOGO=1
 
 # dotnet
 export DOTNET_ROOT="$HOME/.dotnet"
-# NuGet cache on an SMB share: .NET file locks fail there
-[[ -L "$HOME/.nuget/packages" ]] && export DOTNET_SYSTEM_IO_DISABLEFILELOCKING=1
 
-# gradle: the shared cache is read-only (no byte-range locks on SMB), the writable cache stays local
-GRADLE_SHARED_CACHE="/Volumes/ml-data-hdd/mac-caches/esozbek/mac-arm64/gradle-caches"
+# Gradle can reuse dependency artifacts from the older SSD cache.
+GRADLE_SHARED_CACHE="/Volumes/data_ssd_mac/ml-server-caches/gradle-caches"
 [[ -d "$GRADLE_SHARED_CACHE/modules-2" ]] && export GRADLE_RO_DEP_CACHE="$GRADLE_SHARED_CACHE"
 unset GRADLE_SHARED_CACHE
 
@@ -52,3 +50,25 @@ PATH_DIRECTORIES=(
 
 path=($PATH_DIRECTORIES $path /opt/homebrew/bin /opt/homebrew/sbin)
 export PATH
+
+export ANDROID_HOME=/Volumes/data_ssd_mac/development/android/sdk
+export ANDROID_AVD_HOME=/Volumes/data_ssd_mac/development/android/avd
+
+export EKS_HARNESS_DATA_DIR=/Volumes/data_ssd_mac/development/harness/data
+export EKS_HARNESS_CACHE_DIR=/Volumes/data_ssd_mac/mac-caches/eks-harness
+export EKS_HARNESS_CACHE=/Volumes/data_ssd_mac/mac-caches/eksengold-harness
+export PALAVR_HARNESS_CACHE=/Volumes/data_ssd_mac/mac-caches/palavr-harness
+
+# gh: shells outside the GUI session cannot read the login keychain, so take the token from the launchd tmux server
+if [[ $OSTYPE == darwin* ]] && (( $+commands[gh] && $+commands[tmux] )) \
+  && ! security show-keychain-info "$HOME/Library/Keychains/login.keychain-db" >/dev/null 2>&1; then
+  gh() {
+    local token
+    token=$(tmux run-shell 'gh auth token' 2>/dev/null)
+    if [[ -n $token ]]; then
+      GH_TOKEN=$token command gh "$@"
+    else
+      command gh "$@"
+    fi
+  }
+fi
