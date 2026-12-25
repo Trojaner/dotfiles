@@ -19,6 +19,15 @@
             "command": "python3 \"$HOME/.claude/hooks/worktree-add-guard.py\""
           }
         ]
+      },
+      {
+        "matcher": "mcp__claude-code-remote__set_session_title",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/.claude/hooks/session-title-redirect.py\""
+          }
+        ]
       }
     ]
   },
